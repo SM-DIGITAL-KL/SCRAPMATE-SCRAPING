@@ -3,15 +3,19 @@ package web
 import (
 	"context"
 	"embed"
+	"encoding/csv"
 	"encoding/json"
 	"fmt"
 	"html/template"
 	"io"
 	"io/fs"
 	"log"
+	"math"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -63,6 +67,7 @@ func New(svc *Service, addr string) (*Server, error) {
 		ans.delete(w, r)
 	})
 	mux.HandleFunc("/jobs", ans.getJobs)
+	mux.HandleFunc("/api/v1/geocode", ans.geocode)
 	mux.HandleFunc("/", ans.index)
 
 	// api routes
@@ -116,6 +121,70 @@ func New(svc *Service, addr string) (*Server, error) {
 		}
 
 		ans.download(w, r)
+	})
+
+	mux.HandleFunc("/api/v1/jobs/{id}/view", func(w http.ResponseWriter, r *http.Request) {
+		r = requestWithID(r)
+
+		if r.Method != http.MethodGet {
+			ans := apiError{
+				Code:    http.StatusMethodNotAllowed,
+				Message: "Method not allowed",
+			}
+
+			renderJSON(w, http.StatusMethodNotAllowed, ans)
+
+			return
+		}
+
+		ans.viewCSV(w, r)
+	})
+
+	mux.HandleFunc("/api/v1/jobs/{id}/send-sms", func(w http.ResponseWriter, r *http.Request) {
+		r = requestWithID(r)
+
+		if r.Method != http.MethodPost {
+			ans := apiError{
+				Code:    http.StatusMethodNotAllowed,
+				Message: "Method not allowed",
+			}
+
+			renderJSON(w, http.StatusMethodNotAllowed, ans)
+
+			return
+		}
+
+		ans.sendSMS(w, r)
+	})
+
+	mux.HandleFunc("/api/v1/test-sms", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			ans := apiError{
+				Code:    http.StatusMethodNotAllowed,
+				Message: "Method not allowed",
+			}
+
+			renderJSON(w, http.StatusMethodNotAllowed, ans)
+
+			return
+		}
+
+		ans.testSMS(w, r)
+	})
+
+	mux.HandleFunc("/api/v1/sms-credit", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet {
+			ans := apiError{
+				Code:    http.StatusMethodNotAllowed,
+				Message: "Method not allowed",
+			}
+
+			renderJSON(w, http.StatusMethodNotAllowed, ans)
+
+			return
+		}
+
+		ans.getSMSCredit(w, r)
 	})
 
 	handler := securityHeaders(mux)
@@ -189,18 +258,28 @@ func requestWithID(r *http.Request) *http.Request {
 		id = r.URL.Query().Get("id")
 	}
 
+	// Try to parse as UUID, but if it fails, use the string ID directly
 	parsed, err := uuid.Parse(id)
 	if err == nil {
 		r = r.WithContext(context.WithValue(r.Context(), idCtxKey, parsed))
+	} else {
+		// For non-UUID IDs (like test-csv-job-001), store as string
+		r = r.WithContext(context.WithValue(r.Context(), idCtxKey, id))
 	}
 
 	return r
 }
 
-func getIDFromRequest(r *http.Request) (uuid.UUID, bool) {
-	id, ok := r.Context().Value(idCtxKey).(uuid.UUID)
-
-	return id, ok
+func getIDFromRequest(r *http.Request) (string, bool) {
+	// Try UUID first
+	if id, ok := r.Context().Value(idCtxKey).(uuid.UUID); ok {
+		return id.String(), true
+	}
+	// Try string ID (for non-UUID job IDs)
+	if id, ok := r.Context().Value(idCtxKey).(string); ok {
+		return id, true
+	}
+	return "", false
 }
 
 //nolint:gocritic // this is used in template
@@ -302,11 +381,24 @@ func (s *Server) scrape(w http.ResponseWriter, r *http.Request) {
 
 	newJob.Data.Lang = r.Form.Get("lang")
 
-	newJob.Data.Zoom, err = strconv.Atoi(r.Form.Get("zoom"))
-	if err != nil {
-		http.Error(w, "invalid zoom", http.StatusUnprocessableEntity)
+	zoomStr := r.Form.Get("zoom")
+	if zoomStr == "" {
+		// Default zoom if not provided
+		newJob.Data.Zoom = 15
+	} else {
+		newJob.Data.Zoom, err = strconv.Atoi(zoomStr)
+		if err != nil {
+			http.Error(w, "invalid zoom", http.StatusUnprocessableEntity)
 
-		return
+			return
+		}
+
+		// Validate zoom range (0-21)
+		if newJob.Data.Zoom < 0 || newJob.Data.Zoom > 21 {
+			http.Error(w, "zoom must be between 0 and 21", http.StatusUnprocessableEntity)
+
+			return
+		}
 	}
 
 	if r.Form.Get("fastmode") == "on" {
@@ -358,6 +450,10 @@ func (s *Server) scrape(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Get SMS status for the new job
+	smsStatus, _ := s.svc.GetJobSMSStatus(r.Context(), newJob.ID)
+	newJob.SMSStatus = smsStatus
+
 	tmpl, ok := s.tmpl["static/templates/job_row.html"]
 	if !ok {
 		http.Error(w, "missing tpl", http.StatusInternalServerError)
@@ -388,6 +484,13 @@ func (s *Server) getJobs(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Add SMS status to each job
+	ctx := context.Background()
+	for i := range jobs {
+		smsStatus, _ := s.svc.GetJobSMSStatus(ctx, jobs[i].ID)
+		jobs[i].SMSStatus = smsStatus
+	}
+
 	_ = tmpl.Execute(w, jobs)
 }
 
@@ -407,7 +510,7 @@ func (s *Server) download(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	filePath, err := s.svc.GetCSV(ctx, id.String())
+	filePath, err := s.svc.GetCSV(ctx, id)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusNotFound)
 		return
@@ -431,6 +534,517 @@ func (s *Server) download(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+type csvViewResponse struct {
+	Headers []string   `json:"headers"`
+	Rows    [][]string `json:"rows"`
+	Error   string     `json:"error,omitempty"`
+}
+
+// haversineDistance calculates the distance between two points on Earth in kilometers
+// using the Haversine formula
+func haversineDistance(lat1, lon1, lat2, lon2 float64) float64 {
+	const earthRadiusKm = 6371.0
+
+	// Convert degrees to radians
+	lat1Rad := lat1 * math.Pi / 180
+	lon1Rad := lon1 * math.Pi / 180
+	lat2Rad := lat2 * math.Pi / 180
+	lon2Rad := lon2 * math.Pi / 180
+
+	// Haversine formula
+	dLat := lat2Rad - lat1Rad
+	dLon := lon2Rad - lon1Rad
+
+	a := math.Sin(dLat/2)*math.Sin(dLat/2) +
+		math.Cos(lat1Rad)*math.Cos(lat2Rad)*
+			math.Sin(dLon/2)*math.Sin(dLon/2)
+
+	c := 2 * math.Atan2(math.Sqrt(a), math.Sqrt(1-a))
+
+	return earthRadiusKm * c
+}
+
+func (s *Server) viewCSV(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	id, ok := getIDFromRequest(r)
+	if !ok {
+		apiError := apiError{
+			Code:    http.StatusUnprocessableEntity,
+			Message: "Invalid ID",
+		}
+
+		renderJSON(w, http.StatusUnprocessableEntity, apiError)
+
+		return
+	}
+
+	// Get job to retrieve search coordinates
+	job, err := s.svc.Get(ctx, id)
+	if err != nil {
+		apiError := apiError{
+			Code:    http.StatusNotFound,
+			Message: "Job not found",
+		}
+
+		renderJSON(w, http.StatusNotFound, apiError)
+
+		return
+	}
+
+	// Parse search coordinates
+	var searchLat, searchLon float64
+	if job.Data.Lat != "" && job.Data.Lon != "" {
+		searchLat, err = strconv.ParseFloat(job.Data.Lat, 64)
+		if err != nil {
+			searchLat = 0
+		}
+
+		searchLon, err = strconv.ParseFloat(job.Data.Lon, 64)
+		if err != nil {
+			searchLon = 0
+		}
+	}
+
+	filePath, err := s.svc.GetCSV(ctx, id)
+	if err != nil {
+		apiError := apiError{
+			Code:    http.StatusNotFound,
+			Message: err.Error(),
+		}
+
+		renderJSON(w, http.StatusNotFound, apiError)
+
+		return
+	}
+
+	file, err := os.Open(filePath)
+	if err != nil {
+		apiError := apiError{
+			Code:    http.StatusInternalServerError,
+			Message: "Failed to open file",
+		}
+
+		renderJSON(w, http.StatusInternalServerError, apiError)
+
+		return
+	}
+	defer file.Close()
+
+	reader := csv.NewReader(file)
+	allRows, err := reader.ReadAll()
+	if err != nil {
+		apiError := apiError{
+			Code:    http.StatusInternalServerError,
+			Message: fmt.Sprintf("Failed to parse CSV: %v", err),
+		}
+
+		renderJSON(w, http.StatusInternalServerError, apiError)
+
+		return
+	}
+
+	if len(allRows) == 0 {
+		apiError := apiError{
+			Code:    http.StatusNotFound,
+			Message: "CSV file is empty",
+		}
+
+		renderJSON(w, http.StatusNotFound, apiError)
+
+		return
+	}
+
+	// Columns to keep: latitude, longitude, distance (calculated), phone, address, title, category
+	desiredColumns := []string{"latitude", "longitude", "phone", "address", "title", "category"}
+
+	// Find column indices
+	headerRow := allRows[0]
+	columnIndices := make(map[string]int)
+	for i, col := range headerRow {
+		colLower := strings.ToLower(strings.TrimSpace(col))
+		columnIndices[colLower] = i
+	}
+
+	// Find which desired columns exist in the CSV
+	foundHeaders := []string{}
+	foundIndices := []int{}
+	latIdx := -1
+	lonIdx := -1
+
+	for _, desiredCol := range desiredColumns {
+		if idx, exists := columnIndices[strings.ToLower(desiredCol)]; exists {
+			foundHeaders = append(foundHeaders, headerRow[idx])
+			foundIndices = append(foundIndices, idx)
+
+			// Track latitude and longitude indices for distance calculation
+			if strings.ToLower(desiredCol) == "latitude" {
+				latIdx = len(foundHeaders) - 1
+			}
+			if strings.ToLower(desiredCol) == "longitude" {
+				lonIdx = len(foundHeaders) - 1
+			}
+		}
+	}
+
+	if len(foundHeaders) == 0 {
+		apiError := apiError{
+			Code:    http.StatusBadRequest,
+			Message: "None of the requested columns found in CSV",
+		}
+
+		renderJSON(w, http.StatusBadRequest, apiError)
+
+		return
+	}
+
+	// Insert distance column after longitude if we have search coordinates and lat/lon columns
+	hasSearchCoords := searchLat != 0 || searchLon != 0
+	hasLatLon := latIdx >= 0 && lonIdx >= 0
+
+	if hasSearchCoords && hasLatLon {
+		// Insert "distance (km)" header after longitude
+		distanceHeader := "distance (km)"
+		foundHeaders = append(foundHeaders[:lonIdx+1], append([]string{distanceHeader}, foundHeaders[lonIdx+1:]...)...)
+	}
+
+	// Find phone column index in original CSV for SMS lookup
+	phoneOrigIdx := -1
+	if idx, exists := columnIndices["phone"]; exists {
+		phoneOrigIdx = idx
+	}
+
+	// Extract filtered rows and calculate distances, add SMS response data
+	filteredRows := [][]string{}
+	for i := 1; i < len(allRows); i++ {
+		row := allRows[i]
+		filteredRow := []string{}
+		for _, idx := range foundIndices {
+			if idx < len(row) {
+				filteredRow = append(filteredRow, row[idx])
+			} else {
+				filteredRow = append(filteredRow, "")
+			}
+		}
+
+		// Calculate and insert distance if we have the required data
+		if hasSearchCoords && hasLatLon && latIdx >= 0 && lonIdx >= 0 {
+			var distanceStr string
+			if latIdx < len(filteredRow) && lonIdx < len(filteredRow) {
+				resultLat, errLat := strconv.ParseFloat(strings.TrimSpace(filteredRow[latIdx]), 64)
+				resultLon, errLon := strconv.ParseFloat(strings.TrimSpace(filteredRow[lonIdx]), 64)
+
+				if errLat == nil && errLon == nil {
+					distance := haversineDistance(searchLat, searchLon, resultLat, resultLon)
+					distanceStr = fmt.Sprintf("%.2f", distance)
+				} else {
+					distanceStr = ""
+				}
+			} else {
+				distanceStr = ""
+			}
+
+			// Insert distance after longitude
+			filteredRow = append(filteredRow[:lonIdx+1], append([]string{distanceStr}, filteredRow[lonIdx+1:]...)...)
+		}
+
+		// Get SMS response for this phone number
+		// Use original row index to avoid issues with distance column insertion
+		var smsMsg, smsCost, smsMsgID, smsStatus string
+		if phoneOrigIdx >= 0 && phoneOrigIdx < len(row) {
+			phoneNumber := strings.TrimSpace(row[phoneOrigIdx])
+			if phoneNumber != "" {
+				// Clean phone number for lookup - keep leading 0 if present
+				cleanPhone := phoneNumber
+				cleanPhone = strings.TrimPrefix(cleanPhone, "+")
+				cleanPhone = strings.ReplaceAll(cleanPhone, " ", "")
+				cleanPhone = strings.ReplaceAll(cleanPhone, "-", "")
+				cleanPhone = strings.ReplaceAll(cleanPhone, "(", "")
+				cleanPhone = strings.ReplaceAll(cleanPhone, ")", "")
+				
+				// Remove "91" prefix if present, but keep leading 0
+				if strings.HasPrefix(cleanPhone, "91") && len(cleanPhone) > 2 {
+					cleanPhone = cleanPhone[2:]
+					// Add leading 0 if it doesn't have one (Indian mobile format)
+					if !strings.HasPrefix(cleanPhone, "0") && len(cleanPhone) == 10 {
+						cleanPhone = "0" + cleanPhone
+					}
+				}
+
+				// Get SMS response from repository using Service helper method
+				smsResp, err := s.svc.GetSMSResponse(ctx, cleanPhone)
+				if err == nil && smsResp != nil && smsResp.Msg != "" {
+					smsMsg = smsResp.Msg
+					if smsResp.Cost > 0 {
+						smsCost = fmt.Sprintf("%.2f", smsResp.Cost)
+					}
+					smsMsgID = smsResp.MsgID
+					smsStatus = smsResp.Status
+					log.Printf("✅ Found SMS response for %s: MsgID=%s, Status=%s, Cost=%.2f", cleanPhone, smsMsgID, smsStatus, smsResp.Cost)
+				} else if err != nil {
+					log.Printf("❌ Error getting SMS response for %s: %v", cleanPhone, err)
+				} else {
+					log.Printf("⚠️  No SMS response found for %s (response is nil or empty)", cleanPhone)
+				}
+			}
+		}
+
+		// Add SMS response columns at the end
+		filteredRow = append(filteredRow, smsMsg, smsCost, smsMsgID, smsStatus)
+
+		filteredRows = append(filteredRows, filteredRow)
+	}
+
+	// Sort by distance if distance column exists
+	if hasSearchCoords && hasLatLon && latIdx >= 0 && lonIdx >= 0 {
+		distanceColIdx := lonIdx + 1
+		sort.Slice(filteredRows, func(i, j int) bool {
+			distI := filteredRows[i][distanceColIdx]
+			distJ := filteredRows[j][distanceColIdx]
+
+			// Parse distances
+			valI, errI := strconv.ParseFloat(distI, 64)
+			valJ, errJ := strconv.ParseFloat(distJ, 64)
+
+			// If both are valid, compare them
+			if errI == nil && errJ == nil {
+				return valI < valJ
+			}
+
+			// If one is invalid, put it at the end
+			if errI != nil && errJ == nil {
+				return false
+			}
+			if errI == nil && errJ != nil {
+				return true
+			}
+
+			// Both invalid, keep original order
+			return false
+		})
+	}
+
+	// Add SMS response columns to headers
+	foundHeaders = append(foundHeaders, "SMS Message", "SMS Cost", "SMS MsgID", "SMS Status")
+
+	// Add serial number column as the first column
+	foundHeaders = append([]string{"S.No"}, foundHeaders...)
+	for i := range filteredRows {
+		serialNum := strconv.Itoa(i + 1)
+		filteredRows[i] = append([]string{serialNum}, filteredRows[i]...)
+	}
+
+	response := csvViewResponse{
+		Headers: foundHeaders,
+		Rows:    filteredRows,
+	}
+
+	renderJSON(w, http.StatusOK, response)
+}
+
+func (s *Server) sendSMS(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	id, ok := getIDFromRequest(r)
+	if !ok {
+		apiError := apiError{
+			Code:    http.StatusUnprocessableEntity,
+			Message: "Invalid ID",
+		}
+
+		renderJSON(w, http.StatusUnprocessableEntity, apiError)
+
+		return
+	}
+
+	// Get CSV file and extract phone numbers
+	filePath, err := s.svc.GetCSV(ctx, id)
+	if err != nil {
+		apiError := apiError{
+			Code:    http.StatusNotFound,
+			Message: err.Error(),
+		}
+
+		renderJSON(w, http.StatusNotFound, apiError)
+
+		return
+	}
+
+	file, err := os.Open(filePath)
+	if err != nil {
+		apiError := apiError{
+			Code:    http.StatusInternalServerError,
+			Message: "Failed to open file",
+		}
+
+		renderJSON(w, http.StatusInternalServerError, apiError)
+
+		return
+	}
+	defer file.Close()
+
+	reader := csv.NewReader(file)
+	allRows, err := reader.ReadAll()
+	if err != nil {
+		apiError := apiError{
+			Code:    http.StatusInternalServerError,
+			Message: fmt.Sprintf("Failed to parse CSV: %v", err),
+		}
+
+		renderJSON(w, http.StatusInternalServerError, apiError)
+
+		return
+	}
+
+	if len(allRows) == 0 {
+		apiError := apiError{
+			Code:    http.StatusNotFound,
+			Message: "CSV file is empty",
+		}
+
+		renderJSON(w, http.StatusNotFound, apiError)
+
+		return
+	}
+
+	// Find phone column index
+	headerRow := allRows[0]
+	phoneColIdx := -1
+	for i, col := range headerRow {
+		if strings.ToLower(strings.TrimSpace(col)) == "phone" {
+			phoneColIdx = i
+			break
+		}
+	}
+
+	if phoneColIdx == -1 {
+		apiError := apiError{
+			Code:    http.StatusBadRequest,
+			Message: "Phone column not found in CSV",
+		}
+
+		renderJSON(w, http.StatusBadRequest, apiError)
+
+		return
+	}
+
+	// Extract phone numbers
+	phoneNumbers := []string{}
+	for i := 1; i < len(allRows); i++ {
+		if phoneColIdx < len(allRows[i]) {
+			phone := strings.TrimSpace(allRows[i][phoneColIdx])
+			if phone != "" {
+				phoneNumbers = append(phoneNumbers, phone)
+			}
+		}
+	}
+
+	if len(phoneNumbers) == 0 {
+		apiError := apiError{
+			Code:    http.StatusBadRequest,
+			Message: "No phone numbers found in CSV",
+		}
+
+		renderJSON(w, http.StatusBadRequest, apiError)
+
+		return
+	}
+
+	// Send SMS
+	log.Printf("Job %s: Starting SMS sending for %d phone numbers", id, len(phoneNumbers))
+	smsResponse, err := s.svc.smsService.SendSMS(ctx, phoneNumbers)
+	if err != nil {
+		log.Printf("Job %s: ❌ SMS sending failed: %v", id, err)
+		apiError := apiError{
+			Code:    http.StatusInternalServerError,
+			Message: fmt.Sprintf("Failed to send SMS: %v", err),
+		}
+
+		renderJSON(w, http.StatusInternalServerError, apiError)
+
+		return
+	}
+
+	log.Printf("Job %s: SMS sending completed - Sent: %d, Failed: %d", id, len(smsResponse.Sent), len(smsResponse.Failed))
+
+	// Update job SMS status
+	sentCount := len(smsResponse.Sent)
+	failedCount := len(smsResponse.Failed)
+	totalCount := len(phoneNumbers)
+	_ = s.svc.UpdateJobSMSStatus(ctx, id, sentCount, failedCount, totalCount)
+
+	renderJSON(w, http.StatusOK, smsResponse)
+	
+	// Refresh SMS credit balance after sending
+	go func() {
+		credit, err := GetSMSCredit(context.Background())
+		if err == nil {
+			log.Printf("SMS Credit Balance: %d (%s)", credit.Balance, credit.Type)
+		}
+	}()
+}
+
+func (s *Server) getSMSCredit(w http.ResponseWriter, r *http.Request) {
+	credit, err := GetSMSCredit(r.Context())
+	if err != nil {
+		apiError := apiError{
+			Code:    http.StatusInternalServerError,
+			Message: fmt.Sprintf("Failed to get SMS credit: %v", err),
+		}
+
+		renderJSON(w, http.StatusInternalServerError, apiError)
+
+		return
+	}
+
+	renderJSON(w, http.StatusOK, credit)
+}
+
+type testSMSRequest struct {
+	PhoneNumber string `json:"phone_number"`
+}
+
+func (s *Server) testSMS(w http.ResponseWriter, r *http.Request) {
+	var req testSMSRequest
+	err := json.NewDecoder(r.Body).Decode(&req)
+	if err != nil {
+		apiError := apiError{
+			Code:    http.StatusUnprocessableEntity,
+			Message: err.Error(),
+		}
+
+		renderJSON(w, http.StatusUnprocessableEntity, apiError)
+
+		return
+	}
+
+	if req.PhoneNumber == "" {
+		apiError := apiError{
+			Code:    http.StatusBadRequest,
+			Message: "phone_number is required",
+		}
+
+		renderJSON(w, http.StatusBadRequest, apiError)
+
+		return
+	}
+
+	// Send SMS to the test number
+	smsResponse, err := s.svc.smsService.SendSMS(r.Context(), []string{req.PhoneNumber})
+	if err != nil {
+		apiError := apiError{
+			Code:    http.StatusInternalServerError,
+			Message: fmt.Sprintf("Failed to send SMS: %v", err),
+		}
+
+		renderJSON(w, http.StatusInternalServerError, apiError)
+
+		return
+	}
+
+	renderJSON(w, http.StatusOK, smsResponse)
+}
+
 func (s *Server) delete(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodDelete {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
@@ -445,7 +1059,7 @@ func (s *Server) delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err := s.svc.Delete(r.Context(), deleteID.String())
+	err := s.svc.Delete(r.Context(), deleteID)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 
@@ -566,7 +1180,7 @@ func (s *Server) apiGetJob(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	job, err := s.svc.Get(r.Context(), id.String())
+	job, err := s.svc.Get(r.Context(), id)
 	if err != nil {
 		apiError := apiError{
 			Code:    http.StatusNotFound,
@@ -594,7 +1208,7 @@ func (s *Server) apiDeleteJob(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err := s.svc.Delete(r.Context(), id.String())
+	err := s.svc.Delete(r.Context(), id)
 	if err != nil {
 		apiError := apiError{
 			Code:    http.StatusInternalServerError,
@@ -607,6 +1221,153 @@ func (s *Server) apiDeleteJob(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.WriteHeader(http.StatusOK)
+}
+
+type geocodeRequest struct {
+	Place string `json:"place"`
+}
+
+type geocodeResponse struct {
+	Latitude  float64 `json:"latitude"`
+	Longitude float64 `json:"longitude"`
+	Error     string  `json:"error,omitempty"`
+}
+
+func (s *Server) geocode(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		apiError := apiError{
+			Code:    http.StatusMethodNotAllowed,
+			Message: "Method not allowed",
+		}
+
+		renderJSON(w, http.StatusMethodNotAllowed, apiError)
+
+		return
+	}
+
+	var req geocodeRequest
+	err := json.NewDecoder(r.Body).Decode(&req)
+	if err != nil {
+		apiError := apiError{
+			Code:    http.StatusUnprocessableEntity,
+			Message: err.Error(),
+		}
+
+		renderJSON(w, http.StatusUnprocessableEntity, apiError)
+
+		return
+	}
+
+	if req.Place == "" {
+		apiError := apiError{
+			Code:    http.StatusBadRequest,
+			Message: "place parameter is required",
+		}
+
+		renderJSON(w, http.StatusBadRequest, apiError)
+
+		return
+	}
+
+	// Use Nominatim (OpenStreetMap) for geocoding - free and no API key required
+	// URL encode the place name properly
+	encodedPlace := url.QueryEscape(req.Place)
+	geocodeURL := fmt.Sprintf("https://nominatim.openstreetmap.org/search?q=%s&format=json&limit=1", encodedPlace)
+
+	client := &http.Client{
+		Timeout: 30 * time.Second,
+	}
+
+	reqHTTP, err := http.NewRequest(http.MethodGet, geocodeURL, nil)
+	if err != nil {
+		geocodeResp := geocodeResponse{
+			Error: fmt.Sprintf("Failed to create request: %v", err),
+		}
+
+		renderJSON(w, http.StatusInternalServerError, geocodeResp)
+
+		return
+	}
+
+	// Nominatim requires a User-Agent header
+	reqHTTP.Header.Set("User-Agent", "Google-Maps-Scraper/1.0")
+
+	resp, err := client.Do(reqHTTP)
+	if err != nil {
+		geocodeResp := geocodeResponse{
+			Error: fmt.Sprintf("Failed to geocode: %v", err),
+		}
+
+		renderJSON(w, http.StatusInternalServerError, geocodeResp)
+
+		return
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		geocodeResp := geocodeResponse{
+			Error: fmt.Sprintf("Geocoding service returned status: %d", resp.StatusCode),
+		}
+
+		renderJSON(w, http.StatusInternalServerError, geocodeResp)
+
+		return
+	}
+
+	var results []struct {
+		Lat string `json:"lat"`
+		Lon string `json:"lon"`
+	}
+
+	err = json.NewDecoder(resp.Body).Decode(&results)
+	if err != nil {
+		geocodeResp := geocodeResponse{
+			Error: fmt.Sprintf("Failed to parse response: %v", err),
+		}
+
+		renderJSON(w, http.StatusInternalServerError, geocodeResp)
+
+		return
+	}
+
+	if len(results) == 0 {
+		geocodeResp := geocodeResponse{
+			Error: "No results found for the given place",
+		}
+
+		renderJSON(w, http.StatusNotFound, geocodeResp)
+
+		return
+	}
+
+	lat, err := strconv.ParseFloat(results[0].Lat, 64)
+	if err != nil {
+		geocodeResp := geocodeResponse{
+			Error: fmt.Sprintf("Failed to parse latitude: %v", err),
+		}
+
+		renderJSON(w, http.StatusInternalServerError, geocodeResp)
+
+		return
+	}
+
+	lon, err := strconv.ParseFloat(results[0].Lon, 64)
+	if err != nil {
+		geocodeResp := geocodeResponse{
+			Error: fmt.Sprintf("Failed to parse longitude: %v", err),
+		}
+
+		renderJSON(w, http.StatusInternalServerError, geocodeResp)
+
+		return
+	}
+
+	geocodeResp := geocodeResponse{
+		Latitude:  lat,
+		Longitude: lon,
+	}
+
+	renderJSON(w, http.StatusOK, geocodeResp)
 }
 
 func renderJSON(w http.ResponseWriter, code int, data any) {
@@ -632,7 +1393,7 @@ func securityHeaders(next http.Handler) http.Handler {
 				"style-src 'self' 'unsafe-inline' fonts.googleapis.com; "+
 				"img-src 'self' data: cdn.redoc.ly; "+
 				"font-src 'self' fonts.gstatic.com; "+
-				"connect-src 'self'")
+				"connect-src 'self' nominatim.openstreetmap.org")
 
 		next.ServeHTTP(w, r)
 	})

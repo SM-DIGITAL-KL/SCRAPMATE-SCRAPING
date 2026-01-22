@@ -48,7 +48,12 @@ func New(cfg *runner.Config) (runner.Runner, error) {
 		return nil, err
 	}
 
-	svc := web.NewService(repo, cfg.DataFolder)
+	smsRepo, err := sqlite.NewSMSRepository(dbpath)
+	if err != nil {
+		return nil, err
+	}
+
+	svc := web.NewService(repo, smsRepo, cfg.DataFolder)
 
 	srv, err := web.New(svc, cfg.Addr)
 	if err != nil {

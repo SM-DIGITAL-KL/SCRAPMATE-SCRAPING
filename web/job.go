@@ -6,6 +6,14 @@ import (
 	"time"
 )
 
+// JobSMSStatus is defined in sms.go but referenced here
+type JobSMSStatus struct {
+	SentCount   int
+	FailedCount int
+	TotalCount  int
+	LastSentAt  *time.Time
+}
+
 var jobs []Job
 
 const (
@@ -29,11 +37,12 @@ type JobRepository interface {
 }
 
 type Job struct {
-	ID     string
-	Name   string
-	Date   time.Time
-	Status string
-	Data   JobData
+	ID        string
+	Name      string
+	Date      time.Time
+	Status    string
+	Data      JobData
+	SMSStatus *JobSMSStatus
 }
 
 func (j *Job) Validate() error {

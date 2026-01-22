@@ -1,65 +1,50 @@
-# Build stage for Playwright dependencies
-FROM ubuntu:20.04 AS playwright-deps
-ENV PLAYWRIGHT_BROWSERS_PATH=/opt/browsers
-#ENV PLAYWRIGHT_DRIVER_PATH=/opt/
-RUN export PATH=$PATH:/usr/local/go/bin:/root/go/bin \
-    && apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates curl wget \
-    && wget -q https://go.dev/dl/go1.25.6.linux-amd64.tar.gz \
-    && tar -C /usr/local -xzf go1.25.6.linux-amd64.tar.gz \
-    && rm go1.25.6.linux-amd64.tar.gz \
-    && curl -fsSL https://deb.nodesource.com/setup_20.x | bash - \
-    && apt-get install -y --no-install-recommends nodejs \
-    && apt-get clean \
-    && rm -rf /var/lib/apt/lists/* \
-    && go install github.com/playwright-community/playwright-go/cmd/playwright@latest \
-    && mkdir -p /opt/browsers \
-    && playwright install chromium --with-deps
-
 # Build stage
-FROM golang:1.25.6-trixie AS builder
+FROM golang:1.21-alpine AS builder
+
 WORKDIR /app
+
+# Install dependencies for building
+RUN apk add --no-cache git
+
+# Copy go mod files
 COPY go.mod go.sum ./
 RUN go mod download
+
+# Copy source code
 COPY . .
-RUN CGO_ENABLED=0 go build -ldflags="-w -s" -o /usr/bin/google-maps-scraper
 
-# Final stage
-FROM debian:trixie-slim
-ENV PLAYWRIGHT_BROWSERS_PATH=/opt/browsers
-ENV PLAYWRIGHT_DRIVER_PATH=/opt
+# Build the application
+RUN CGO_ENABLED=1 GOOS=linux go build -o google-maps-scraper .
 
-# Install only the necessary dependencies in a single layer
-RUN apt-get update && apt-get install -y --no-install-recommends \
+# Runtime stage
+FROM alpine:latest
+
+WORKDIR /app
+
+# Install runtime dependencies
+RUN apk add --no-cache \
+    chromium \
+    chromium-chromedriver \
+    nss \
+    freetype \
+    freetype-dev \
+    harfbuzz \
     ca-certificates \
-    libnss3 \
-    libnspr4 \
-    libatk1.0-0 \
-    libatk-bridge2.0-0 \
-    libcups2 \
-    libdrm2 \
-    libdbus-1-3 \
-    libxkbcommon0 \
-    libatspi2.0-0 \
-    libx11-6 \
-    libxcomposite1 \
-    libxdamage1 \
-    libxext6 \
-    libxfixes3 \
-    libxrandr2 \
-    libgbm1 \
-    libpango-1.0-0 \
-    libcairo2 \
-    libasound2 \
-    && apt-get clean \
-    && rm -rf /var/lib/apt/lists/*
+    ttf-freefont \
+    && rm -rf /var/cache/apk/*
 
-COPY --from=playwright-deps /opt/browsers /opt/browsers
-COPY --from=playwright-deps /root/.cache/ms-playwright-go /opt/ms-playwright-go
+# Copy binary from builder
+COPY --from=builder /app/google-maps-scraper .
 
-RUN chmod -R 755 /opt/browsers \
-    && chmod -R 755 /opt/ms-playwright-go
+# Create data directory
+RUN mkdir -p /app/data
 
-COPY --from=builder /usr/bin/google-maps-scraper /usr/bin/
+# Expose port
+EXPOSE 8080
 
-ENTRYPOINT ["google-maps-scraper"]
+# Set environment variables
+ENV PLAYWRIGHT_BROWSERS_PATH=/usr/bin/chromium
+ENV DATA_FOLDER=/app/data
+
+# Run the application
+CMD ["./google-maps-scraper", "-web", "-addr", ":8080", "-data-folder", "/app/data"]

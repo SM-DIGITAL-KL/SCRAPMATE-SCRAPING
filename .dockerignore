@@ -1,0 +1,8 @@
+bin/
+webdata/
+*.log
+.git/
+.gitignore
+README.md
+*.md
+.DS_Store

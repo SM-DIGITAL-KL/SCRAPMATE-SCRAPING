@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: google-maps-scraper
+    env: go
+    buildCommand: go build -o google-maps-scraper .
+    startCommand: ./google-maps-scraper -web -addr $PORT -data-folder /opt/render/project/src/webdata
+    envVars:
+      - key: PORT
+        value: 8080
+    disk:
+      name: scraper-data
+      mountPath: /opt/render/project/src/webdata
+      sizeGB: 1

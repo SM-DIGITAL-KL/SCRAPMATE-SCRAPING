@@ -14,32 +14,15 @@
             <nav>
                 <a href="/api/docs" target="_blank" rel="noopener noreferrer">API Documentation</a>
             </nav>
-            <div class="github-section">
-                <p>If you find this tool useful, please consider starring our repository: </p>
-                <a href="https://github.com/gosom/google-maps-scraper" class="github-button">
-                <svg height="16" width="16" viewBox="0 0 16 16">
-                    <path fill="currentColor" d="M8 .25a.75.75 0 0 1 .673.418l1.882 3.815 4.21.612a.75.75 0 0 1 .416 1.279l-3.046 2.97.719 4.192a.75.75 0 0 1-1.088.791L8 12.347l-3.766 1.98a.75.75 0 0 1-1.088-.79l.72-4.194L.818 6.374a.75.75 0 0 1 .416-1.28l4.21-.611L7.327.668A.75.75 0 0 1 8 .25z"/>
-                  </svg>
-                  Star on GitHub
-                </a>
-            </div>
-            <div id="sponsor-section" class="sponsor-section">
-    <button class="sponsor-close" onclick="hideSponsor()">
-        ×
-    </button>
-    <p class="sponsor-text">Support the ongoing maintenance and development of this project by becoming a sponsor. Your contribution helps ensure the tool's continued improvement and reliability.</p>
-    <a href="https://github.com/sponsors/gosom" class="sponsor-button" target="_blank" rel="noopener noreferrer">
-        <svg height="16" width="16" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
-            <path fill-rule="evenodd" clip-rule="evenodd" d="M4.25 2.5C4.25 1.83696 4.67143 1.25 5.25 1.25C5.82857 1.25 6.25 1.83696 6.25 2.5C6.25 3.16304 5.82857 3.75 5.25 3.75C4.67143 3.75 4.25 3.16304 4.25 2.5ZM2.5 3.75C1.92143 3.75 1.5 3.16304 1.5 2.5C1.5 1.83696 1.92143 1.25 2.5 1.25C3.07857 1.25 3.5 1.83696 3.5 2.5C3.5 3.16304 3.07857 3.75 2.5 3.75ZM8 1.25C7.42143 1.25 7 1.83696 7 2.5C7 3.16304 7.42143 3.75 8 3.75C8.57857 3.75 9 3.16304 9 2.5C9 1.83696 8.57857 1.25 8 1.25ZM10.75 2.5C10.75 1.83696 11.1714 1.25 11.75 1.25C12.3286 1.25 12.75 1.83696 12.75 2.5C12.75 3.16304 12.3286 3.75 11.75 3.75C11.1714 3.75 10.75 3.16304 10.75 2.5ZM14.5 1.25C13.9214 1.25 13.5 1.83696 13.5 2.5C13.5 3.16304 13.9214 3.75 14.5 3.75C15.0786 3.75 15.5 3.16304 15.5 2.5C15.5 1.83696 15.0786 1.25 14.5 1.25ZM1.25 5.25C1.25 4.67143 1.83696 4.25 2.5 4.25C3.16304 4.25 3.75 4.67143 3.75 5.25C3.75 5.82857 3.16304 6.25 2.5 6.25C1.83696 6.25 1.25 5.82857 1.25 5.25ZM5.25 4.25C4.67143 4.25 4.25 4.67143 4.25 5.25C4.25 5.82857 4.67143 6.25 5.25 6.25C5.82857 6.25 6.25 5.82857 6.25 5.25C6.25 4.67143 5.82857 4.25 5.25 4.25ZM7 5.25C7 4.67143 7.42143 4.25 8 4.25C8.57857 4.25 9 4.67143 9 5.25C9 5.82857 8.57857 6.25 8 6.25C7.42143 6.25 7 5.82857 7 5.25ZM11.75 4.25C11.1714 4.25 10.75 4.67143 10.75 5.25C10.75 5.82857 11.1714 6.25 11.75 6.25C12.3286 6.25 12.75 5.82857 12.75 5.25C12.75 4.67143 12.3286 4.25 11.75 4.25ZM13.5 5.25C13.5 4.67143 13.9214 4.25 14.5 4.25C15.0786 4.25 15.5 4.67143 15.5 5.25C15.5 5.82857 15.0786 6.25 14.5 6.25C13.9214 6.25 13.5 5.82857 13.5 5.25ZM2.5 7.25C1.83696 7.25 1.25 7.67143 1.25 8.25C1.25 8.82857 1.83696 9.25 2.5 9.25C3.16304 9.25 3.75 8.82857 3.75 8.25C3.75 7.67143 3.16304 7.25 2.5 7.25ZM4.25 8.25C4.25 7.67143 4.67143 7.25 5.25 7.25C5.82857 7.25 6.25 7.67143 6.25 8.25C6.25 8.82857 5.82857 9.25 5.25 9.25C4.67143 9.25 4.25 8.82857 4.25 8.25ZM8 7.25C7.42143 7.25 7 7.67143 7 8.25C7 8.82857 7.42143 9.25 8 9.25C8.57857 9.25 9 8.82857 9 8.25C9 7.67143 8.57857 7.25 8 7.25ZM10.75 8.25C10.75 7.67143 11.1714 7.25 11.75 7.25C12.3286 7.25 12.75 7.67143 12.75 8.25C12.75 8.82857 12.3286 9.25 11.75 9.25C11.1714 9.25 10.75 8.82857 10.75 8.25ZM14.5 7.25C13.9214 7.25 13.5 7.67143 13.5 8.25C13.5 8.82857 13.9214 9.25 14.5 9.25C15.0786 9.25 15.5 8.82857 15.5 8.25C15.5 7.67143 15.0786 7.25 14.5 7.25Z" fill="currentColor"/>
-        </svg>
-        Sponsor on GitHub
-    </a>
-</div>
-
         </header>
         <main>
             <div class="sidebar">
+                <div id="sms-credit-panel" class="sms-credit-panel">
+                    <span id="sms-credit-text">Loading SMS balance...</span>
+                    <button onclick="refreshSMSCredit()" class="refresh-credit-btn" title="Refresh balance">↻</button>
+                </div>
                 <div id="error-container" class="error-message"></div>
+                <div id="sms-status-panel" class="sms-status-panel" style="display: none;"></div>
                 <form 
                     hx-post="/scrape" 
                     hx-target="#job-table tbody" 
@@ -56,8 +39,16 @@
                             <input type="text" id="name" name="name" value="{{.Name}}">
                         </div>
                         <div class="form-group">
-                            <label for="keywords">Keywords:</label>
-                            <textarea id="keywords" name="keywords" rows="10">{{ .KeywordsString }}</textarea>
+                            <label for="keywords">Keywords (one per line):</label>
+                            <textarea id="keywords" name="keywords" rows="10" placeholder="school in Chennai&#10;schools Chennai&#10;CBSE school Chennai&#10;private school Chennai">{{ .KeywordsString }}</textarea>
+                            <small style="color: var(--color-text-light); display: block; margin-top: 4px;">
+                                <strong>Tip:</strong> Use multiple keyword variations for better results. For example:<br>
+                                • "school in Chennai"<br>
+                                • "schools Chennai"<br>
+                                • "CBSE school Chennai"<br>
+                                • "private school Chennai"<br>
+                                • "government school Chennai"
+                            </small>
                         </div>
                         <div class="form-group">
                             <label for="lang">Language:</label>
@@ -69,8 +60,16 @@
                         <summary>Location Settings</summary>
                         <fieldset>
                             <div class="form-group">
+                                <label for="place-search">Search Place (optional):</label>
+                                <div style="display: flex; gap: 8px;">
+                                    <input type="text" id="place-search" placeholder="e.g., New York, NY or Paris, France" style="flex: 1;">
+                                    <button type="button" id="search-place-btn" style="padding: 10px 16px; white-space: nowrap;">Search</button>
+                                </div>
+                                <small style="color: var(--color-text-light); display: block; margin-top: 4px;">Enter a place name to automatically fetch coordinates</small>
+                            </div>
+                            <div class="form-group">
                                 <label for="zoom">Zoom:</label>
-                                <input type="number" id="zoom" name="zoom" value="{{.Zoom}}">
+                                <input type="number" id="zoom" name="zoom" value="{{.Zoom}}" min="0" max="21" required>
                             </div>
                             <div class="form-group">
                                 <label for="latitude">Latitude:</label>
@@ -96,7 +95,10 @@
                             </div>
                             <div class="form-group">
                                 <label for="depth">Depth:</label>
-                                <input type="number" step="1" id="depth" name="depth" value="{{.Depth}}">
+                                <input type="number" step="1" id="depth" name="depth" value="{{.Depth}}" min="1" max="50">
+                                <small style="color: var(--color-text-light); display: block; margin-top: 4px;">
+                                    Scroll depth in results. Higher values (20-30) get more results but take longer. Default: 10
+                                </small>
                             </div>
                             <div class="form-group checkbox">
                                 <input type="checkbox" id="email" name="email" {{if .Email}}checked{{end}}>
@@ -147,13 +149,296 @@
         </main>
     </div>
 
+    <!-- CSV View Modal -->
+    <div id="csv-modal" class="modal" style="display: none;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>CSV Results</h2>
+                <button class="modal-close" onclick="closeCSVModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div id="csv-loading" style="text-align: center; padding: 20px;">Loading...</div>
+                <div id="csv-error" style="display: none; color: var(--color-error); padding: 20px;"></div>
+                <div id="csv-table-container" style="display: none; overflow-x: auto; max-height: 70vh; overflow-y: auto;">
+                    <table id="csv-data-table" style="width: 100%;">
+                        <thead id="csv-table-head"></thead>
+                        <tbody id="csv-table-body"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
 <script>
-function hideSponsor() {
-    const sponsorSection = document.getElementById('sponsor-section');
-    if (sponsorSection) {
-        sponsorSection.style.display = 'none';
+// Place search functionality
+document.addEventListener('DOMContentLoaded', function() {
+    const placeSearchInput = document.getElementById('place-search');
+    const searchPlaceBtn = document.getElementById('search-place-btn');
+    const latitudeInput = document.getElementById('latitude');
+    const longitudeInput = document.getElementById('longitude');
+
+    function searchPlace() {
+        const place = placeSearchInput.value.trim();
+        if (!place) {
+            alert('Please enter a place name');
+            return;
+        }
+
+        // Disable button and show loading state
+        searchPlaceBtn.disabled = true;
+        searchPlaceBtn.textContent = 'Searching...';
+
+        fetch('/api/v1/geocode', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ place: place })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.error) {
+                alert('Error: ' + data.error);
+            } else {
+                latitudeInput.value = data.latitude;
+                longitudeInput.value = data.longitude;
+                placeSearchInput.value = ''; // Clear the search field
+            }
+        })
+        .catch(error => {
+            alert('Error searching for place: ' + error.message);
+        })
+        .finally(() => {
+            searchPlaceBtn.disabled = false;
+            searchPlaceBtn.textContent = 'Search';
+        });
+    }
+
+    // Handle button click
+    searchPlaceBtn.addEventListener('click', searchPlace);
+
+    // Handle Enter key in search field
+    placeSearchInput.addEventListener('keypress', function(e) {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            searchPlace();
+        }
+    });
+});
+
+// CSV View functionality
+function viewCSV(jobId) {
+    const modal = document.getElementById('csv-modal');
+    const loading = document.getElementById('csv-loading');
+    const error = document.getElementById('csv-error');
+    const tableContainer = document.getElementById('csv-table-container');
+    const tableHead = document.getElementById('csv-table-head');
+    const tableBody = document.getElementById('csv-table-body');
+
+    // Show modal and loading state
+    modal.style.display = 'block';
+    loading.style.display = 'block';
+    error.style.display = 'none';
+    tableContainer.style.display = 'none';
+    tableHead.innerHTML = '';
+    tableBody.innerHTML = '';
+
+    fetch(`/api/v1/jobs/${jobId}/view`)
+        .then(response => response.json())
+        .then(data => {
+            loading.style.display = 'none';
+
+            if (data.error) {
+                error.textContent = 'Error: ' + data.error;
+                error.style.display = 'block';
+                return;
+            }
+
+            if (!data.headers || !data.rows) {
+                error.textContent = 'Invalid data format';
+                error.style.display = 'block';
+                return;
+            }
+
+            // Create table header
+            const headerRow = document.createElement('tr');
+            data.headers.forEach(header => {
+                const th = document.createElement('th');
+                th.textContent = header;
+                headerRow.appendChild(th);
+            });
+            tableHead.appendChild(headerRow);
+
+            // Create table rows
+            data.rows.forEach(row => {
+                const tr = document.createElement('tr');
+                row.forEach(cell => {
+                    const td = document.createElement('td');
+                    td.textContent = cell || '';
+                    tr.appendChild(td);
+                });
+                tableBody.appendChild(tr);
+            });
+
+            tableContainer.style.display = 'block';
+        })
+        .catch(err => {
+            loading.style.display = 'none';
+            error.textContent = 'Error loading CSV: ' + err.message;
+            error.style.display = 'block';
+        });
+}
+
+function closeCSVModal() {
+    document.getElementById('csv-modal').style.display = 'none';
+}
+
+// Close modal when clicking outside
+window.onclick = function(event) {
+    const modal = document.getElementById('csv-modal');
+    if (event.target === modal) {
+        closeCSVModal();
     }
 }
+
+// Send SMS functionality
+function sendSMS(jobId) {
+    if (!confirm('Are you sure you want to send SMS to all phone numbers in this CSV? This will send messages to all phone numbers found in the results.')) {
+        return;
+    }
+
+    const button = event.target;
+    const originalText = button.textContent;
+    button.disabled = true;
+    button.textContent = 'Sending...';
+
+    const statusPanel = document.getElementById('sms-status-panel');
+    statusPanel.style.display = 'none';
+    statusPanel.className = 'sms-status-panel';
+    statusPanel.innerHTML = '';
+
+    fetch(`/api/v1/jobs/${jobId}/send-sms`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        }
+    })
+        .then(response => {
+            if (!response.ok) {
+                return response.json().then(data => {
+                    throw new Error(data.message || data.error || `HTTP ${response.status}`);
+                });
+            }
+            return response.json();
+        })
+        .then(data => {
+            button.disabled = false;
+            button.textContent = originalText;
+
+            if (data.error || data.code) {
+                // Show error in panel
+                statusPanel.className = 'sms-status-panel error';
+                statusPanel.innerHTML = `<h4>Error</h4><p>${data.error || data.message || 'Unknown error occurred'}</p>`;
+                statusPanel.style.display = 'block';
+                return;
+            }
+
+            // Show success/status in panel
+            const sentCount = data.sent ? data.sent.length : 0;
+            const failedCount = data.failed ? data.failed.length : 0;
+            const totalCount = sentCount + failedCount;
+
+            // Handle case where all numbers are already sent
+            if (data.message && data.message.includes('already been sent')) {
+                statusPanel.className = 'sms-status-panel';
+                statusPanel.innerHTML = `<h4>Info</h4><p>${data.message}</p>`;
+                statusPanel.style.display = 'block';
+                return;
+            }
+
+            if (failedCount > 0) {
+                statusPanel.className = 'sms-status-panel error';
+                statusPanel.innerHTML = `<h4>SMS Status</h4>
+                    <p><strong>Sent:</strong> ${sentCount} / ${totalCount}</p>
+                    <p><strong>Failed:</strong> ${failedCount}</p>
+                    ${data.failed && data.failed.length > 0 ? `<p><strong>Failed Numbers:</strong></p><ul>${data.failed.map(n => `<li>${n}</li>`).join('')}</ul>` : ''}`;
+            } else {
+                statusPanel.className = 'sms-status-panel success';
+                statusPanel.innerHTML = `<h4>SMS Sent Successfully</h4>
+                    <p><strong>Sent:</strong> ${sentCount} numbers</p>
+                    ${data.message ? `<p>${data.message}</p>` : ''}`;
+            }
+            statusPanel.style.display = 'block';
+
+            // Auto-hide success message after 5 seconds
+            if (failedCount === 0) {
+                setTimeout(() => {
+                    statusPanel.style.display = 'none';
+                }, 5000);
+            }
+
+            // Refresh the job list to show updated SMS status
+            const tbody = document.querySelector('#job-table tbody');
+            if (tbody) {
+                tbody.dispatchEvent(new Event('load'));
+            }
+
+            // Refresh the view if modal is open to show updated SMS status
+            if (document.getElementById('csv-modal').style.display === 'block') {
+                viewCSV(jobId);
+            }
+
+            // Refresh SMS credit balance after sending
+            refreshSMSCredit();
+        })
+        .catch(err => {
+            button.disabled = false;
+            button.textContent = originalText;
+            statusPanel.className = 'sms-status-panel error';
+            statusPanel.innerHTML = `<h4>Error</h4><p>Failed to send SMS: ${err.message}</p>`;
+            statusPanel.style.display = 'block';
+        });
+}
+
+// SMS Credit functionality
+function loadSMSCredit() {
+    fetch('/api/v1/sms-credit')
+        .then(response => {
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}`);
+            }
+            return response.json();
+        })
+        .then(data => {
+            const creditPanel = document.getElementById('sms-credit-text');
+            if (data.error || data.code) {
+                creditPanel.textContent = 'Error loading balance';
+                creditPanel.style.color = 'var(--color-error)';
+            } else {
+                creditPanel.textContent = `SMS Balance: ${data.balance || 0} (${data.type || 'TRANS'})`;
+                creditPanel.style.color = '';
+            }
+        })
+        .catch(err => {
+            const creditPanel = document.getElementById('sms-credit-text');
+            creditPanel.textContent = 'Error loading balance';
+            creditPanel.style.color = 'var(--color-error)';
+            console.error('Failed to load SMS credit:', err);
+        });
+}
+
+function refreshSMSCredit() {
+    const creditPanel = document.getElementById('sms-credit-text');
+    creditPanel.textContent = 'Refreshing...';
+    loadSMSCredit();
+}
+
+// Load SMS credit on page load
+window.addEventListener('DOMContentLoaded', function() {
+    loadSMSCredit();
+    // Refresh every 30 seconds
+    setInterval(loadSMSCredit, 30000);
+});
 </script>
 </body>
 </html>

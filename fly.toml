@@ -1,0 +1,25 @@
+app = "google-maps-scraper"
+primary_region = "iad"
+
+[build]
+
+[env]
+  PORT = "8080"
+  DATA_FOLDER = "/app/webdata"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = false
+  auto_start_machines = true
+  min_machines_running = 1
+  processes = ["app"]
+
+[[vm]]
+  cpu_kind = "shared"
+  cpus = 1
+  memory_mb = 512
+
+[mounts]
+  source = "scraper_data"
+  destination = "/app/webdata"

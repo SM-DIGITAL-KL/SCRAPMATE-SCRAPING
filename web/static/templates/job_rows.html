@@ -9,12 +9,22 @@
     <td>
         {{ if eq .Status "ok" }}
             <a href="/download?id={{.ID}}" download class="button download-button">Download</a>
+            <button onclick="viewCSV('{{.ID}}')" class="view-button">View</button>
+            <button onclick="sendSMS('{{.ID}}')" class="sms-button">Send SMS</button>
         {{ end }}
         <button hx-delete="/delete?id={{.ID}}" 
                 hx-target="closest tr"
                 hx-swap="outerHTML"
                 hx-confirm="Are you sure you want to delete this job?"
                 class="delete-button">Delete</button>
+        {{ if and (eq .Status "ok") .SMSStatus (gt .SMSStatus.TotalCount 0) }}
+        <div style="margin-top: 8px; font-size: 11px; color: var(--color-text-light);">
+            SMS: {{.SMSStatus.SentCount}}/{{.SMSStatus.TotalCount}} sent
+            {{ if gt .SMSStatus.FailedCount 0 }}
+            ({{.SMSStatus.FailedCount}} failed)
+            {{ end }}
+        </div>
+        {{ end }}
     </td>
 </tr>
 {{end}}

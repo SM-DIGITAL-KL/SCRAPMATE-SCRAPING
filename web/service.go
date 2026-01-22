@@ -10,12 +10,17 @@ import (
 
 type Service struct {
 	repo       JobRepository
+	smsRepo    SMSRepository
+	smsService *SMSService
 	dataFolder string
 }
 
-func NewService(repo JobRepository, dataFolder string) *Service {
+func NewService(repo JobRepository, smsRepo SMSRepository, dataFolder string) *Service {
+	smsService := NewSMSService(smsRepo)
 	return &Service{
 		repo:       repo,
+		smsRepo:    smsRepo,
+		smsService: smsService,
 		dataFolder: dataFolder,
 	}
 }
@@ -70,4 +75,32 @@ func (s *Service) GetCSV(_ context.Context, id string) (string, error) {
 	}
 
 	return datapath, nil
+}
+
+func (s *Service) GetJobSMSStatus(ctx context.Context, jobID string) (*JobSMSStatus, error) {
+	if smsRepo, ok := s.smsRepo.(interface {
+		GetJobSMSStatus(context.Context, string) (*JobSMSStatus, error)
+	}); ok {
+		return smsRepo.GetJobSMSStatus(ctx, jobID)
+	}
+	return nil, fmt.Errorf("SMS repository does not support job status")
+}
+
+func (s *Service) UpdateJobSMSStatus(ctx context.Context, jobID string, sentCount, failedCount, totalCount int) error {
+	if smsRepo, ok := s.smsRepo.(interface {
+		UpdateJobSMSStatus(context.Context, string, int, int, int) error
+	}); ok {
+		return smsRepo.UpdateJobSMSStatus(ctx, jobID, sentCount, failedCount, totalCount)
+	}
+	return nil
+}
+
+// GetSMSResponse is a helper method to get SMS response data
+func (s *Service) GetSMSResponse(ctx context.Context, phoneNumber string) (*SMSResponseData, error) {
+	if smsRepo, ok := s.smsRepo.(interface {
+		GetSMSResponse(context.Context, string) (*SMSResponseData, error)
+	}); ok {
+		return smsRepo.GetSMSResponse(ctx, phoneNumber)
+	}
+	return nil, fmt.Errorf("SMS repository does not support GetSMSResponse")
 }
